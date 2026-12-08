@@ -51,10 +51,22 @@ if ([string]::IsNullOrWhiteSpace($currentOrigin)) {
 $status = (& $git status --porcelain | Out-String).Trim()
 if (-not [string]::IsNullOrWhiteSpace($status)) {
     & $git commit -m $CommitMessage
+    if ($LASTEXITCODE -ne 0) { throw "git commit failed with exit code $LASTEXITCODE." }
 } else {
     Write-Host "Working tree already committed cleanly." -ForegroundColor Green
 }
 
+Write-Host "Fetching $RemoteUrl ..." -ForegroundColor Cyan
+& $git fetch origin
+if ($LASTEXITCODE -eq 0) {
+    $remoteRef = (& $git ls-remote --heads origin $Branch | Out-String).Trim()
+    if (-not [string]::IsNullOrWhiteSpace($remoteRef)) {
+        & $git merge --no-edit "origin/$Branch" -X ours --allow-unrelated-histories
+        if ($LASTEXITCODE -ne 0) { throw "git merge origin/$Branch failed with exit code $LASTEXITCODE." }
+    }
+}
+
 Write-Host "Pushing branch '$Branch' to $RemoteUrl ..." -ForegroundColor Cyan
 & $git push -u origin $Branch
+if ($LASTEXITCODE -ne 0) { throw "git push failed with exit code $LASTEXITCODE." }
 Write-Host "Done! Repository published to $RemoteUrl" -ForegroundColor Green
