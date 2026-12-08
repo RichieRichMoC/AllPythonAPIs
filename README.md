@@ -1,78 +1,46 @@
----
-title: WeightGoals Voice Cloning Service
-emoji: 🎙️
-colorFrom: indigo
-colorTo: purple
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # VoiceCloningService (FastAPI + Streamlit Troubleshooting UI)
 
-Standalone Python voice-cloning API (`Coqui YourTTS` on CPU / `XTTS-v2` on GPU) with a built-in **Streamlit Troubleshooting & Testing UI**.
+Standalone Python Speech API with two synthesis engines:
+1. **Local / Full Docker (`VOICE_ENGINE=auto` / `coqui`)**: Full **Coqui `YourTTS` / `XTTS-v2`** voice cloning from any uploaded voice recording (`wg_voice_profiles`).
+2. **Render Free 512 MB Mode (`VOICE_ENGINE=edge`)**: Lightweight Microsoft neural TTS (`edge-tts` + `ffmpeg`, ~65–85 MB RAM) built cleanly via `Dockerfile.render` so Render's Free (512 MB) web tier runs reliably without out-of-memory errors.
 
-Takes any uploaded voice recording (e.g., from `wg_voice_profiles` in `WeightGoalAdminApp` or uploaded directly in the Streamlit workbench) as a speaker reference template and synthesizes arbitrary text in that voice.
+## Endpoints & UI
+- **Streamlit Troubleshooting UI** (`streamlit_app.py`)
+  - Run locally: `.\run_ui.ps1` (`http://127.0.0.1:8501`)
+  - Run online **100% Free**: Deploy `streamlit_app.py` on [Streamlit Community Cloud](https://share.streamlit.io) from `RichieRichMoC/AllPythonAPIs` (`requirements.txt`), then point the sidebar URL at your Render API.
+- **FastAPI REST API** (`app.py`, integrated with `WeightGoalAdminApp`)
+  - `GET /health` — Health check (`200 OK`; reports `engine`, `model`, `device`, `loaded`, `authRequired`, `authValid`)
+  - `GET /diagnostics` — Runtime diagnostics (FFmpeg status, active engine, PyTorch/edge-tts status, RSS memory, cache counts)
+  - `POST /preload` — Eagerly warm up engine
+  - `POST /cache/clear` — Clear temp speaker cache
+  - `POST /synthesize` — Multipart form (`text`, `language`, `speed`, `speaker_audio`) returning audio (`audio/wav` via FFmpeg)
 
-## Endpoints & UI Routes
-- **Streamlit Troubleshooting UI**
-  - Local standalone: `http://127.0.0.1:8501` (`.\run_ui.ps1`)
-  - Docker / Hugging Face Spaces: `/` redirects to `/ui/` (proxied by Nginx with WebSockets)
-- **FastAPI REST API** (integrated with `WeightGoalAdminApp` / `VoiceCloningClient`)
-  - `GET /health` — Health check (always returns `200 OK`; reports `model`, `device`, `loaded`, `authRequired`, `authValid`)
-  - `GET /diagnostics` — Runtime diagnostics (FFmpeg status, PyTorch version, memory RSS, cache stats)
-  - `POST /preload` — Eagerly load TTS model into memory
-  - `POST /cache/clear` — Clear cached speaker reference WAVs/latents
-  - `POST /synthesize` — Multipart form (`text`, `language`, `speed`, `speaker_audio`) returning `audio/wav` (`X-Synthesis-Ms` header)
-
-## Local Setup & Run (Windows)
-1. **Prerequisites**: Python 3.10 or 3.11 (64-bit) and `ffmpeg`.
-2. **Initialize & install dependencies**:
-   ```powershell
-   .\setup.ps1
-   ```
-3. **Run FastAPI + Streamlit Troubleshooting UI together**:
-   ```powershell
-   .\run_ui.ps1
-   ```
-   - Open `http://127.0.0.1:8501` for the Streamlit UI.
-   - FastAPI runs on `http://127.0.0.1:8005` for `WeightGoalAdminApp`.
-4. **Run API only**:
-   ```powershell
-   .\run.ps1
-   ```
-
-## Publish Standalone to GitHub (`AllPythonAPIs`)
+## Local Setup & Run (Windows — Full Voice Cloning)
 ```powershell
-.\publish_github.ps1
+.\setup.ps1     # Installs requirements-local.txt (Coqui YourTTS + PyTorch + Streamlit + edge-tts)
+.\run_ui.ps1    # Starts FastAPI (127.0.0.1:8005) + Streamlit UI (127.0.0.1:8501)
 ```
-Default remote target: `https://github.com/RichieRichMoC/AllPythonAPIs.git` (branch `main`).
 
-## Deploy Free with 16 GB RAM on Hugging Face Spaces (Recommended)
-Coqui `YourTTS` + PyTorch uses ~789 MB RSS during synthesis, which exceeds Render Free tier's 512 MB limit. **Hugging Face Spaces Free CPU (`2 vCPU`, `16 GB RAM`)** runs this `Dockerfile` completely free with plenty of memory headroom:
+## Deploy Free on Render (`plan: free`, 512 MB RAM)
+1. Push to `https://github.com/RichieRichMoC/AllPythonAPIs` via `.\publish_github.ps1`.
+2. In Render Dashboard, click **New +** → **Blueprint** (auto-detects `render.yaml` using `Dockerfile.render`, `plan: free`, `VOICE_ENGINE=edge`, auto-generated `VOICE_API_KEY`, and Health Check Path `/health`), OR create a **Web Service** (`Docker`, Dockerfile Path `Dockerfile.render`, Free plan, env vars `VOICE_ENGINE=edge` & `VOICE_API_KEY`).
+3. Once live, copy your `https://<your-service>.onrender.com` URL and `VOICE_API_KEY` into `WeightGoalAdminApp/appsettings.Production.json`:
+   ```json
+   "VoiceCloning": {
+     "Provider": "Auto",
+     "ElevenLabsApiKey": "",
+     "ElevenLabsModelId": "eleven_multilingual_v2",
+     "ServiceUrl": "https://<your-service>.onrender.com",
+     "ApiKey": "<your-VOICE_API_KEY>",
+     "TimeoutSeconds": 180,
+     "AutoStartLocalService": false
+   }
+   ```
+4. Re-publish `WeightGoalAdminApp` to Site4Now using `IISProfile8.pubxml`.
 
-1. Create a free account/login at https://huggingface.co/new-space.
-2. Fill in:
-   - **Space name**: e.g. `weightgoals-voice-cloning`
-   - **Space SDK**: **Docker** (choose **Blank** template)
-   - **Space hardware**: **CPU basic · 2 vCPU · 16 GB · FREE**
-   - **Visibility**: **Public** (so `WeightGoalAdminApp` on IIS can call `/health` and `/synthesize` without an HF user token)
-3. Under **Settings -> Variables and secrets**, add a **New secret**:
-   - Name: `VOICE_API_KEY`
-   - Value: any secret passphrase you choose (protects `/synthesize`, `/diagnostics`, `/preload`, `/cache/clear`).
-4. Push `https://github.com/RichieRichMoC/AllPythonAPIs` to your Hugging Face Space Git remote (or sync from GitHub / upload the files, or run `git push https://huggingface.co/spaces/<your-hf-username>/<space-name> main`).
-5. Once the Space builds and turns **Running**:
-   - Open `https://<your-hf-username>-<space-name>.hf.space/ui/` for the live **Streamlit Troubleshooting UI**.
-   - Update `WeightGoalAdminApp/appsettings.Production.json`:
-     ```json
-     "VoiceCloning": {
-       "Provider": "Auto",
-       "ElevenLabsApiKey": "",
-       "ElevenLabsModelId": "eleven_multilingual_v2",
-       "ServiceUrl": "https://<your-hf-username>-<space-name>.hf.space",
-       "ApiKey": "<your-VOICE_API_KEY>",
-       "TimeoutSeconds": 180,
-       "AutoStartLocalService": false
-     }
-     ```
-   - Re-publish `WeightGoalAdminApp` to Site4Now using `IISProfile8.pubxml`.
+> **Tip for true voice cloning at \$0:** Whenever you upload or edit a voice profile on your local PC (where `YourTTS` runs against the shared SQL database), clicking **Cache** locally saves cloned-voice audio into `wg_voice_synthesized_cache` in SQL Server so Site4Now plays your real cloned voice without calling any external API.
+
+## Deploy Free Troubleshooting UI on Streamlit Community Cloud
+1. Sign in at https://share.streamlit.io with GitHub.
+2. Click **Create app** → Repository `RichieRichMoC/AllPythonAPIs`, Branch `main`, Main file path `streamlit_app.py`.
+3. In the deployed Streamlit sidebar, choose **Custom / Render URL**, paste `https://<your-service>.onrender.com` and your `VOICE_API_KEY`, and inspect `/health`, `/diagnostics`, and `/synthesize` from anywhere.

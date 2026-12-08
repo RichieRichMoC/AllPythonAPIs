@@ -18,10 +18,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd -m -u 1000 user
 
 WORKDIR /app
-COPY requirements.txt .
+COPY requirements.txt requirements-local.txt ./
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.2.0" "torchaudio>=2.2.0" && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir -r requirements-local.txt
 
 # Pre-download YourTTS model into /home/user so Hugging Face Spaces (UID 1000) cold starts are fast
 RUN mkdir -p /home/user/.local/share/tts /home/user/.cache && \

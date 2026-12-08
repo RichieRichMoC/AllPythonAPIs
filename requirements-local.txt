@@ -1,0 +1,6 @@
+-r requirements.txt
+coqui-tts[codec]>=0.25.0
+torch>=2.2.0
+torchaudio>=2.2.0
+six>=1.16.0
+transformers>=4.57,<5.0

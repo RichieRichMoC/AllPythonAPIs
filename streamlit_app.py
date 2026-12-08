@@ -102,7 +102,7 @@ with st.sidebar:
     if target_mode == "Backend API (Default)":
         api_base_url = st.text_input("FastAPI Base URL", value=DEFAULT_API_URL).strip().rstrip("/")
     else:
-        placeholder_url = DEFAULT_PUBLIC_URL or "https://<your-space>.hf.space"
+        placeholder_url = DEFAULT_PUBLIC_URL or "https://<your-service>.onrender.com"
         api_base_url = st.text_input("Remote / Custom URL", value=placeholder_url).strip().rstrip("/")
 
     api_key = st.text_input(
@@ -164,12 +164,13 @@ with tab_health:
         h = health_res["data"] or {}
         d = (diag_res["data"] or {}) if diag_res["ok"] else {}
 
-        col1, col2, col3, col4 = st.columns(4)
+        col1, col2, col3, col4, col5 = st.columns(5)
         col1.metric("API Status", "Online" if h.get("status") == "ok" else "Error")
-        col2.metric("TTS Model Loaded", "Yes" if h.get("loaded") else "Loading / Cold")
-        col3.metric("Compute Device", str(h.get("device", "unknown")).upper())
+        col2.metric("Engine", str(h.get("engine", "coqui")).upper())
+        col3.metric("Model Loaded", "Yes" if h.get("loaded") else "Loading / Cold")
+        col4.metric("Device", str(h.get("device", "unknown")).upper())
         mem_mb = d.get("memoryRssMb")
-        col4.metric("Memory RSS", f"{mem_mb} MB" if mem_mb is not None else "N/A")
+        col5.metric("Memory RSS", f"{mem_mb} MB" if mem_mb is not None else "N/A")
 
         if h.get("authRequired") and not h.get("authValid"):
             st.warning(
@@ -187,10 +188,13 @@ with tab_health:
                 st.subheader("Runtime Details")
                 st.json(
                     {
+                        "engine": d.get("engine"),
+                        "engineSetting": d.get("engineSetting"),
                         "model": d.get("model"),
                         "pythonVersion": d.get("pythonVersion"),
                         "torchVersion": d.get("torchVersion"),
                         "cudaAvailable": d.get("cudaAvailable"),
+                        "edgeTtsAvailable": d.get("edgeTtsAvailable"),
                         "uptimeSeconds": d.get("uptimeSeconds"),
                     }
                 )
@@ -301,10 +305,10 @@ with tab_integrate:
     public_url_for_config = (
         DEFAULT_PUBLIC_URL
         if target_mode == "Backend API (Default)" and DEFAULT_PUBLIC_URL
-        else (api_base_url if api_base_url.startswith("http") else "https://<your-space>.hf.space")
+        else (api_base_url if api_base_url.startswith("http") else "https://<your-service>.onrender.com")
     )
     st.subheader("WeightGoalAdminApp `appsettings.Production.json`")
-    st.caption("Paste your deployed Hugging Face Space URL (`https://<user>-<space>.hf.space`) into `ServiceUrl` (and `VOICE_API_KEY` into `ApiKey` if configured):")
+    st.caption("Paste your deployed Render Free URL (`https://<your-service>.onrender.com`) into `ServiceUrl` (and `VOICE_API_KEY` into `ApiKey` if configured):")
     config_snippet = {
         "VoiceCloning": {
             "Provider": "Auto",

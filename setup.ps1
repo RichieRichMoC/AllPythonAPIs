@@ -40,7 +40,11 @@ if (-not (Test-Path $venvPath)) {
 
 $venvPython = Join-Path $venvPath "Scripts\python.exe"
 & $venvPython -m pip install --upgrade pip
-& $venvPython -m pip install -r (Join-Path $scriptDir "requirements.txt")
+$reqFile = Join-Path $scriptDir "requirements-local.txt"
+if (-not (Test-Path $reqFile)) {
+    $reqFile = Join-Path $scriptDir "requirements.txt"
+}
+& $venvPython -m pip install -r $reqFile
 
 $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
 if (-not $ffmpeg) {
