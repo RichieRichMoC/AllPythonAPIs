@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: weightgoals-voice-cloning
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard
+    healthCheckPath: /health
+    envVars:
+      - key: COQUI_TOS_AGREED
+        value: "1"
+      - key: HF_HUB_DISABLE_XET
+        value: "1"
+      - key: VOICE_CLONE_MODEL
+        value: tts_models/multilingual/multi-dataset/your_tts
+      - key: VOICE_API_KEY
+        generateValue: true
