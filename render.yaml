@@ -3,7 +3,7 @@ services:
     name: weightgoals-voice-cloning
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: standard
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: COQUI_TOS_AGREED

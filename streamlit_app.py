@@ -16,7 +16,11 @@ st.set_page_config(
 )
 
 DEFAULT_API_URL = os.environ.get("VOICE_API_URL", "http://127.0.0.1:8005").rstrip("/")
-DEFAULT_PUBLIC_URL = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+_space_host = os.environ.get("SPACE_HOST", "").strip().rstrip("/")
+DEFAULT_PUBLIC_URL = (
+    os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    or (f"https://{_space_host}" if _space_host else "")
+)
 DEFAULT_SAMPLE_TEXT = (
     "Every healthy choice I make today moves me steadily toward my weight goal with strength and calm."
 )
@@ -98,7 +102,7 @@ with st.sidebar:
     if target_mode == "Backend API (Default)":
         api_base_url = st.text_input("FastAPI Base URL", value=DEFAULT_API_URL).strip().rstrip("/")
     else:
-        placeholder_url = DEFAULT_PUBLIC_URL or "https://your-service.onrender.com"
+        placeholder_url = DEFAULT_PUBLIC_URL or "https://<your-space>.hf.space"
         api_base_url = st.text_input("Remote / Custom URL", value=placeholder_url).strip().rstrip("/")
 
     api_key = st.text_input(
@@ -140,7 +144,7 @@ else:
     diag_res = {"ok": False, "status": None, "data": None, "error": "Skipped because /health is unreachable."}
 
 tab_health, tab_synth, tab_integrate = st.tabs(
-    ["🩺 Health & Diagnostics", "🔊 Synthesize & Test Audio", "🔗 Web App & Render Integration"]
+    ["🩺 Health & Diagnostics", "🔊 Synthesize & Test Audio", "🔗 Web App & Cloud Integration"]
 )
 
 with tab_health:
@@ -297,10 +301,10 @@ with tab_integrate:
     public_url_for_config = (
         DEFAULT_PUBLIC_URL
         if target_mode == "Backend API (Default)" and DEFAULT_PUBLIC_URL
-        else (api_base_url if api_base_url.startswith("http") else "https://<your-service>.onrender.com")
+        else (api_base_url if api_base_url.startswith("http") else "https://<your-space>.hf.space")
     )
     st.subheader("WeightGoalAdminApp `appsettings.Production.json`")
-    st.caption("Paste your deployed Render HTTPS URL into `ServiceUrl` (and `VOICE_API_KEY` into `ApiKey` if configured):")
+    st.caption("Paste your deployed Hugging Face Space URL (`https://<user>-<space>.hf.space`) into `ServiceUrl` (and `VOICE_API_KEY` into `ApiKey` if configured):")
     config_snippet = {
         "VoiceCloning": {
             "Provider": "Auto",

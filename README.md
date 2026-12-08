@@ -1,3 +1,13 @@
+---
+title: WeightGoals Voice Cloning Service
+emoji: 🎙️
+colorFrom: indigo
+colorTo: purple
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # VoiceCloningService (FastAPI + Streamlit Troubleshooting UI)
 
 Standalone Python voice-cloning API (`Coqui YourTTS` on CPU / `XTTS-v2` on GPU) with a built-in **Streamlit Troubleshooting & Testing UI**.
@@ -7,7 +17,7 @@ Takes any uploaded voice recording (e.g., from `wg_voice_profiles` in `WeightGoa
 ## Endpoints & UI Routes
 - **Streamlit Troubleshooting UI**
   - Local standalone: `http://127.0.0.1:8501` (`.\run_ui.ps1`)
-  - Docker / Render container: `/` redirects to `/ui/` (proxied by Nginx with WebSockets)
+  - Docker / Hugging Face Spaces: `/` redirects to `/ui/` (proxied by Nginx with WebSockets)
 - **FastAPI REST API** (integrated with `WeightGoalAdminApp` / `VoiceCloningClient`)
   - `GET /health` — Health check (always returns `200 OK`; reports `model`, `device`, `loaded`, `authRequired`, `authValid`)
   - `GET /diagnostics` — Runtime diagnostics (FFmpeg status, PyTorch version, memory RSS, cache stats)
@@ -33,31 +43,36 @@ Takes any uploaded voice recording (e.g., from `wg_voice_profiles` in `WeightGoa
    ```
 
 ## Publish Standalone to GitHub (`AllPythonAPIs`)
-This folder is a self-contained project with its own `.gitignore`, `Dockerfile`, and `render.yaml`:
 ```powershell
 .\publish_github.ps1
 ```
 Default remote target: `https://github.com/RichieRichMoC/AllPythonAPIs.git` (branch `main`).
 
-## Deploy to Render
-1. Push this project to `https://github.com/RichieRichMoC/AllPythonAPIs`.
-2. In Render Dashboard, create a **Blueprint** (auto-detects `render.yaml`) or **New + -> Web Service** with:
-   - **Runtime**: `Docker` (`Dockerfile` builds CPU PyTorch, pre-downloads `YourTTS`, runs FastAPI + Streamlit + Nginx on `$PORT`)
-   - **Health Check Path**: `/health`
-   - **Plan**: **Standard (2 GB RAM)** recommended (`YourTTS` + PyTorch uses ~1.9 GB committed memory on CPU; 512 MB plans may hit OOM errors during inference)
-   - **Environment Variables**: `COQUI_TOS_AGREED=1`, `HF_HUB_DISABLE_XET=1`, `VOICE_CLONE_MODEL=tts_models/multilingual/multi-dataset/your_tts`, `VOICE_API_KEY=<secret>`
-3. Once deployed:
-   - Visit `https://<your-service>.onrender.com/ui/` to open the Streamlit Troubleshooting UI online.
-   - Configure `WeightGoalAdminApp/appsettings.Production.json`:
+## Deploy Free with 16 GB RAM on Hugging Face Spaces (Recommended)
+Coqui `YourTTS` + PyTorch uses ~789 MB RSS during synthesis, which exceeds Render Free tier's 512 MB limit. **Hugging Face Spaces Free CPU (`2 vCPU`, `16 GB RAM`)** runs this `Dockerfile` completely free with plenty of memory headroom:
+
+1. Create a free account/login at https://huggingface.co/new-space.
+2. Fill in:
+   - **Space name**: e.g. `weightgoals-voice-cloning`
+   - **Space SDK**: **Docker** (choose **Blank** template)
+   - **Space hardware**: **CPU basic · 2 vCPU · 16 GB · FREE**
+   - **Visibility**: **Public** (so `WeightGoalAdminApp` on IIS can call `/health` and `/synthesize` without an HF user token)
+3. Under **Settings -> Variables and secrets**, add a **New secret**:
+   - Name: `VOICE_API_KEY`
+   - Value: any secret passphrase you choose (protects `/synthesize`, `/diagnostics`, `/preload`, `/cache/clear`).
+4. Push `https://github.com/RichieRichMoC/AllPythonAPIs` to your Hugging Face Space Git remote (or sync from GitHub / upload the files, or run `git push https://huggingface.co/spaces/<your-hf-username>/<space-name> main`).
+5. Once the Space builds and turns **Running**:
+   - Open `https://<your-hf-username>-<space-name>.hf.space/ui/` for the live **Streamlit Troubleshooting UI**.
+   - Update `WeightGoalAdminApp/appsettings.Production.json`:
      ```json
      "VoiceCloning": {
        "Provider": "Auto",
        "ElevenLabsApiKey": "",
        "ElevenLabsModelId": "eleven_multilingual_v2",
-       "ServiceUrl": "https://<your-service>.onrender.com",
+       "ServiceUrl": "https://<your-hf-username>-<space-name>.hf.space",
        "ApiKey": "<your-VOICE_API_KEY>",
        "TimeoutSeconds": 180,
        "AutoStartLocalService": false
      }
      ```
-   - Re-publish `WeightGoalAdminApp` to Site4Now.
+   - Re-publish `WeightGoalAdminApp` to Site4Now using `IISProfile8.pubxml`.
